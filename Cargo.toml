@@ -1,0 +1,10 @@
+[package]
+name = "bitwarden-nearby"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Offline simulation of an explicit phone approval for a dummy locked vault"
+
+[dependencies]
+p256 = { version = "0.13.2", default-features = false, features = ["ecdsa"] }
+rand_core = { version = "0.6.4", features = ["getrandom"] }
