@@ -28,6 +28,7 @@ remove_wifi() {
     [[ -f $dropin ]] || return 0
     firewall remove "$(sed -n 's/^IPAddressAllow=//p' "$dropin")"
     rm -f "$dropin"
+    rmdir "$unit.d" 2>/dev/null || true
 }
 
 install_rule() {
@@ -62,7 +63,10 @@ install|rule)
     *) echo "Transport is bluetooth or wifi" >&2; exit 1 ;;
     esac
     install -d -m 0755 "$library"
-    install -m 0755 "$here/../target/release/nearbyd" "$library/nearbyd"
+    # A release download has the binary next to this script, a checkout builds it.
+    binary=$here/nearbyd
+    [[ -f $binary ]] || binary=$here/../target/release/nearbyd
+    install -m 0755 "$binary" "$library/nearbyd"
     install -m 0644 "$here/nearbyd.service" "$unit"
     remove_wifi
     if [[ $transport == wifi ]]; then

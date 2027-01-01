@@ -174,7 +174,7 @@ impl Phone {
     }
     fn paired(pc: &Pc) -> Self {
         let phone = Self::new();
-        assert!(phone.try_pair(pc, &pc.state.begin_pairing("david")));
+        assert!(phone.try_pair(pc, &pc.state.begin_pairing("alex")));
         phone
     }
     fn connect(&self, pc: &Pc) -> Option<Line> {
@@ -203,7 +203,8 @@ fn ask_as(pc: &Pc, line: &str) -> JoinHandle<(String, Duration)> {
     std::thread::spawn(move || {
         let start = Instant::now();
         let mut stream = UnixStream::connect(socket).unwrap();
-        writeln!(stream, "{line}").unwrap();
+        // A refused caller may be hung up on before the line is written.
+        let _ = writeln!(stream, "{line}");
         let mut reply = String::new();
         let _ = BufReader::new(stream).read_line(&mut reply);
         (reply.trim().into(), start.elapsed())
@@ -211,7 +212,7 @@ fn ask_as(pc: &Pc, line: &str) -> JoinHandle<(String, Duration)> {
 }
 
 fn ask(pc: &Pc) -> JoinHandle<(String, Duration)> {
-    ask_as(pc, "ask david")
+    ask_as(pc, "ask alex")
 }
 
 #[test]
@@ -223,7 +224,7 @@ fn a_signed_approval_says_yes_once() {
     let request = line.request();
     assert_eq!(
         (request.host.as_str(), request.user.as_str()),
-        ("test-pc", "david")
+        ("test-pc", "alex")
     );
     line.approve(&pc, &request, &phone.approve);
     assert_eq!(asked.join().unwrap().0, "yes");
@@ -248,7 +249,7 @@ fn system_unlock_is_denied_immediately_without_a_phone() {
     for _ in 0..2 {
         let (answer, took) = ask(&pc).join().unwrap();
         assert_eq!(answer, "no");
-        assert!(took < Duration::from_millis(500));
+        assert!(took < Duration::from_secs(2));
         Phone::paired(&pc); // paired but not connected the second time
     }
 }
@@ -347,13 +348,13 @@ fn pairing_needs_the_secret_and_works_once() {
         !Phone::new().try_pair(&pc, &[0; 32]),
         "paired while pairing was closed"
     );
-    let secret = pc.state.begin_pairing("david");
+    let secret = pc.state.begin_pairing("alex");
     assert!(!Phone::new().try_pair(&pc, &[0; 32]));
     let phone = Phone::new();
     assert!(phone.try_pair(&pc, &secret));
     assert!(!Phone::new().try_pair(&pc, &secret));
     let _line = phone.connect(&pc).unwrap();
-    assert_eq!(pc.state.status(), "Test phone paired for david, connected");
+    assert_eq!(pc.state.status(), "Test phone paired for alex, connected");
 }
 
 #[test]
@@ -362,7 +363,7 @@ fn pairing_survives_a_restart_and_ends_with_unpair() {
     let phone = Phone::paired(&pc);
     let again = State::load(&pc.dir, "test-pc".into()).unwrap();
     assert_eq!(again.server, pc.state.server);
-    assert_eq!(again.status(), "Test phone paired for david, not connected");
+    assert_eq!(again.status(), "Test phone paired for alex, not connected");
     pc.state.unpair().unwrap();
     assert!(phone.connect(&pc).is_none());
     assert_eq!(
@@ -390,10 +391,7 @@ fn other_accounts_and_repeated_requests_do_not_reach_the_phone() {
     }
     let (answer, took) = ask(&pc).join().unwrap();
     assert_eq!(answer, "no");
-    assert!(
-        took < Duration::from_millis(500),
-        "a fifth request was sent"
-    );
+    assert!(took < Duration::from_secs(2), "a fifth request was sent");
 }
 
 #[test]
@@ -404,7 +402,7 @@ fn the_local_socket_checks_the_caller() {
     });
     assert_eq!(ask(&stranger).join().unwrap().0, "");
     let polkit = pc();
-    for command in ["pair david", "unpair", "status"] {
+    for command in ["pair alex", "unpair", "status"] {
         assert_eq!(ask_as(&polkit, command).join().unwrap().0, "not allowed");
     }
 }

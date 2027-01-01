@@ -69,7 +69,7 @@ sudo packaging/install.sh install "$USER" wifi 192.168.1.0/24
 
 The link then holds the computer's address and `.local` name. If it picked the wrong address, for example a VPN's, run `pair "$USER" ADDRESS`. Without firewalld, allow TCP port 47823 from the subnet yourself. Run `install` again to switch transports, then pair again.
 
-Open the pairing link on the phone. With Bluetooth, choose the paired computer. Approve the fingerprint prompt and allow notifications. Treat the link as a password until it expires. To revoke approval, run `sudo /usr/local/lib/bitwarden-nearby/nearbyd unpair` and unpair inside Nearby Approve. To uninstall the PC service and delete its keys, run `sudo packaging/install.sh remove`.
+Open the pairing link on the phone, for example with `adb shell "am start -a android.intent.action.VIEW -d 'LINK'"` over USB debugging. With Bluetooth, choose the paired computer. Approve the fingerprint prompt and allow notifications. Treat the link as a password until it expires. To revoke approval, run `sudo /usr/local/lib/bitwarden-nearby/nearbyd unpair` and unpair inside Nearby Approve. To uninstall the PC service and delete its keys, run `sudo packaging/install.sh remove`.
 
 ## Keep media audio on the phone
 

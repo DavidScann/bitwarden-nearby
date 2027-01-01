@@ -21,9 +21,11 @@ I've made this for myself and myself only, tailored for my setup: EndeavourOS (A
 - Android 12 or newer with a fingerprint sensor
 - Bluetooth on both devices, or both on the same network
 
-Only my own setup has been tried end to end: the Zen Flatpak, Bitwarden Desktop 2026.11.2 from Flathub and a Pixel 9 Pro XL over Bluetooth. The Wi-Fi mode passes its tests but has not been tried on a phone in this version.
+Only my own setup has been tried: the Zen Flatpak, Bitwarden Desktop 2026.11.2 from Flathub and a Pixel 9 Pro XL, mostly over Bluetooth. Over Wi-Fi, pairing, approving and refusing were checked once.
 
 ## Setup
+
+On Arch with the Zen Flatpak, follow the [quick install](docs/install.md) using the [release downloads](https://github.com/DavidScann/bitwarden-nearby/releases). To build from source:
 
 1. [Connect your browser to Bitwarden Desktop](docs/browser.md).
 2. [Install the PC service and Android app, then pair](docs/phone.md#install-pair-remove).
