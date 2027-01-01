@@ -1,5 +1,7 @@
 # Bitwarden Nearby
 
+> **Unmaintained.** Shared as is, with no updates, support or security fixes. It handles vault unlocking and has not had an independent security review, so read the code before you use it.
+
 Unlock the Bitwarden extension in Zen with a fingerprint on your Android phone over Bluetooth. Wi-Fi is not required.
 
 1. In Zen, lock the vault and choose **Unlock with biometrics**.
