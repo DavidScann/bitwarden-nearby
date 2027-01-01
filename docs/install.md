@@ -1,6 +1,6 @@
 # Quick install
 
-For Arch or EndeavourOS on x86_64, the Zen Flatpak and an Android 12 or newer phone with a fingerprint sensor. Nothing here is maintained, and the builds have not been independently reviewed. For other setups, build from source with the [browser](browser.md) and [phone](phone.md) guides.
+For Arch or EndeavourOS on x86_64, the Zen Flatpak and an Android 12 or newer phone with a fingerprint sensor. Nothing here is maintained, and the builds have not been independently reviewed. For other setups, build from source with the [browser](https://github.com/DavidScann/bitwarden-nearby/blob/main/docs/browser.md) and [phone](https://github.com/DavidScann/bitwarden-nearby/blob/main/docs/phone.md) guides.
 
 Download these from the [releases page](https://github.com/DavidScann/bitwarden-nearby/releases) into one folder, then check and unpack them:
 
@@ -17,7 +17,7 @@ sudo pacman -S --needed git meson ninja glib2-devel libdex json-glib android-too
 flatpak install flathub com.bitwarden.desktop
 ```
 
-Sign in to Bitwarden Desktop. In **File → Settings**, enable **Unlock with system authentication** and browser integration. Add Bitwarden's Polkit policy by following [their Linux instructions](https://bitwarden.com/help/biometrics/).
+Add the Bitwarden extension to Zen, and sign in to it and to Bitwarden Desktop. In **File → Settings**, enable **Unlock with system authentication** and browser integration. Add Bitwarden's Polkit policy by following [their Linux instructions](https://bitwarden.com/help/biometrics/).
 
 Zen's Flatpak needs a bridge to reach Desktop. It lets Zen start any native messaging host listed in `~/.mozilla/native-messaging-hosts`. Build it and install the two service files from the download:
 
@@ -83,4 +83,4 @@ sudo ./install.sh remove
 adb uninstall local.nearby.approve
 ```
 
-To remove the bridge, see [Undo the bridge](browser.md#undo-the-bridge).
+To remove the bridge, see [Undo the bridge](https://github.com/DavidScann/bitwarden-nearby/blob/main/docs/browser.md#undo-the-bridge).
