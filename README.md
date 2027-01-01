@@ -1,12 +1,29 @@
 # Bitwarden Nearby
 
-Can a nearby Android phone approve an unlock of an already signed-in Bitwarden browser extension on EndeavourOS?
+Unlock the Bitwarden extension in Zen with a fingerprint on your Android phone over Bluetooth. Wi-Fi is not required.
 
-**First candidate to test — Bitwarden's own [Unlock with Passkey](https://bitwarden.com/help/login-with-passkeys/).** A Chromium extension can unlock a locked vault with an encryption-enabled passkey. Whether the phone can perform that operation across devices and ask for a fingerprint on this setup is unverified. I found no supported way to feed a custom phone approval into the stock extension. See [integration findings and device checks](docs/integration.md).
+Leave **Bitwarden Desktop** running in the background. By default, [Bitwarden on Linux](https://bitwarden.com/help/biometrics/) requires one unlock in Desktop with your master password or PIN each time Desktop starts. To use a fingerprint for that first unlock too, see [Unlock after a reboot](docs/zen.md#unlock-after-a-reboot).
 
-This repository contains an independent **offline simulation**. Running it never unlocks Bitwarden. It has no browser integration, radio access, networking, system authentication or persistent key storage. Keep using the master password in Bitwarden as usual. Never type it into this program.
+1. In Zen, lock the vault and choose **Unlock with biometrics**.
+2. The paired phone shows "Unlock Bitwarden on your-pc?".
+3. Touch the fingerprint sensor and Zen unlocks.
 
-## Try it
+If the phone is offline, you decline or the request times out, system authentication fails. Use your **Bitwarden master password** in Zen. The Nearby rule prevents a Linux password prompt for this account's Bitwarden unlock action. To keep only these two choices, turn off **Unlock with PIN** in both Desktop and the extension. See [Fingerprint and master password only](docs/phone.md#fingerprint-and-master-password-only).
+
+**Status:** in use on EndeavourOS with the Zen Flatpak, Bitwarden Desktop 2026.11.2 and a Pixel 6a since 2026-12-23. A Pixel 9 Pro XL has since replaced the Pixel 6a. If you're upgrading from Wi-Fi, [keep your existing approval keys](docs/phone.md#upgrade-from-wi-fi).
+
+| Read | For |
+| --- | --- |
+| [Phone approval](docs/phone.md) | How it works, limits, install, pair and remove |
+| [Zen setup](docs/zen.md) | Connecting the Zen Flatpak to Bitwarden Desktop, what was installed and how to undo it |
+| [Integration research](docs/integration.md) | Other routes and why they were not used |
+| [Threat model](docs/design.md) | The original simulation, its risks and the roadmap |
+
+Bitwarden's own synchronized unlock worked on a local test server, but its setting is missing from the real account, so this uses the biometric unlock route instead.
+
+## Try the offline Rust simulation
+
+The simulator has no browser integration, radio access, networking, system authentication or persistent key storage. Never type a password into it.
 
 Use a Rust toolchain supporting edition 2024. From this directory, run the scripted demo or start a single interactive request.
 

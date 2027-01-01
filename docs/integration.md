@@ -1,6 +1,6 @@
 # Which unlock paths can work?
 
-Reviewed official documentation and upstream source on 2026-12-22. These findings describe documented behavior and the upstream main branch. Installed package versions, browser, Android provider and device capabilities have not been inspected.
+Reviewed official documentation and upstream source on 2026-12-22. These findings describe documented behavior and the upstream main branch. See the [Zen trial record](zen.md) for the local package checks. Android provider and phone capabilities remain unverified.
 
 ## Start with the locked extension
 

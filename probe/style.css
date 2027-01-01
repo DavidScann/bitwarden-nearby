@@ -1,0 +1,110 @@
+:root {
+  --ink: #182e2b;
+  --accent: #006858;
+  --line: #c6d1c9;
+  color: var(--ink);
+  background: #f6f6ef;
+  font:
+    1rem/1.55 "Source Sans 3",
+    "Noto Sans",
+    sans-serif;
+}
+main {
+  max-width: 38rem;
+  margin: 4vh auto;
+  padding: 0 1rem;
+}
+header,
+dt,
+li::marker {
+  font:
+    bold 0.82rem/1.5 "Liberation Mono",
+    monospace;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding-bottom: 0.75rem;
+  border-bottom: 2px solid;
+}
+h1 {
+  font:
+    500 clamp(2rem, 7vw, 3.5rem)/1 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  margin: 0.5em 0 0.25em;
+}
+h2 {
+  font-size: 1.15rem;
+  margin: 0;
+}
+p {
+  margin: 0.6rem 0;
+}
+dl {
+  display: flex;
+  border-block: 1px solid var(--line);
+  margin: 1.4rem 0;
+}
+dl div {
+  flex: 1;
+  padding: 0.8rem 0;
+}
+dd {
+  margin: 0.2rem 0 0;
+  font-weight: bold;
+  color: var(--accent);
+}
+ol {
+  padding-left: 2.2rem;
+  list-style: decimal-leading-zero;
+}
+li {
+  padding: 0.25rem 0.45rem;
+  color: #556963;
+}
+li[aria-current] {
+  font-weight: bold;
+  color: var(--accent);
+  background: #e1efe6;
+}
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+button {
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+  border: 1px solid var(--accent);
+  padding: 0.6rem 1rem;
+  color: white;
+  background: var(--accent);
+  border-radius: 0.35rem;
+}
+#reset {
+  background: transparent;
+  color: var(--accent);
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+button:enabled:hover {
+  box-shadow: 0 0 0 2px #add1c0;
+}
+#status {
+  margin: 1.2rem 0;
+  border-left: 0.3rem solid var(--accent);
+  padding-left: 0.8rem;
+}
+footer {
+  font-size: 0.9rem;
+  color: #455853;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}

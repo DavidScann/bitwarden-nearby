@@ -1,0 +1,17 @@
+// Only the paired phone can satisfy system authentication for this Bitwarden
+// user. Bitwarden handles master password entry separately.
+polkit.addRule(function(action, subject) {
+    if (action.id !== "com.bitwarden.Bitwarden.unlock" || subject.user !== "@USER@") {
+        return polkit.Result.NOT_HANDLED;
+    }
+    if (!subject.local || !subject.active) {
+        return polkit.Result.NO;
+    }
+    try {
+        polkit.spawn(["/usr/local/lib/bitwarden-nearby/nearbyd", "ask", subject.user]);
+        return polkit.Result.YES;
+    } catch (error) {
+        // A refusal, timeout or helper failure must not fall through to auth_self.
+        return polkit.Result.NO;
+    }
+});

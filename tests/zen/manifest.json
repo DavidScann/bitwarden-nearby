@@ -1,0 +1,8 @@
+{
+  "manifest_version": 2,
+  "version": "1.0",
+  "name": "Nearby test echo",
+  "permissions": ["nativeMessaging"],
+  "browser_specific_settings": { "gecko": { "id": "nearby-test@example.invalid" } },
+  "background": { "scripts": ["echo.js"] }
+}

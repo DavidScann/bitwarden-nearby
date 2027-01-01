@@ -8,3 +8,6 @@ description = "Offline simulation of an explicit phone approval for a dummy lock
 [dependencies]
 p256 = { version = "0.13.2", default-features = false, features = ["ecdsa"] }
 rand_core = { version = "0.6.4", features = ["getrandom"] }
+
+[workspace]
+members = ["nearbyd"]

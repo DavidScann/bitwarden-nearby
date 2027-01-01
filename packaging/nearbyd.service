@@ -1,0 +1,41 @@
+[Unit]
+Description=Phone approval for Bitwarden's unlock prompt
+Wants=bluetooth.service
+After=bluetooth.service
+
+[Service]
+ExecStart=/usr/local/lib/bitwarden-nearby/nearbyd serve
+Restart=on-failure
+RestartSec=5
+# Its own throwaway account, so programs you run cannot read or replace the keys.
+DynamicUser=yes
+StateDirectory=bitwarden-nearby
+StateDirectoryMode=0700
+RuntimeDirectory=bitwarden-nearby
+UMask=0077
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+ProcSubset=pid
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProtectSystem=strict
+# BlueZ passes the connected RFCOMM descriptor over the system bus.
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+TasksMax=64
+MemoryMax=64M
+
+[Install]
+WantedBy=multi-user.target

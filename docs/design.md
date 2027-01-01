@@ -1,5 +1,7 @@
 # Threat model and roadmap
 
+This covers the original offline simulation. The working system is described in [phone approval](phone.md).
+
 ## Current experiment
 
 The user initiates an unlock on a fictional laptop. A simulated discovery result determines whether a request can start. The desktop already knows one simulated phone's public key. Discovery cannot add a key or open the dummy vault.
@@ -26,8 +28,8 @@ Protect the master password, vault keys, approval key, intent of the user and in
 
 ## Roadmap and decision points
 
-1. **Test the native option first.** Use the [device checklist](integration.md#device-checks-for-a-later-separately-authorized-trial) in a future isolated trial. Success means the already locked extension opens after explicit verification on Android and stays locked on refusal. Record any extra QR step and whether fingerprint is actually required. A local PIN prompt alone misses the target.
+1. **Test the native option first.** Check the [Zen to Desktop connection](zen.md) first. Then use the [device checklist](integration.md#device-checks-for-a-later-separately-authorized-trial) in an isolated trial. The two-browser route moves initiation to Chromium and broadens the unlock scope. Success means the already locked extension opens after explicit verification on Android and stays locked on refusal. Record any extra QR step and whether fingerprint is actually required. A local PIN prompt alone misses the target.
 2. **Android experiment, if still useful.** Keep dummy data. Prototype discovery on EndeavourOS with BlueZ and the expected `hci0` adapter after confirming hardware and permissions. Rust and Kotlin are provisional. Evaluate [Android Keystore](https://developer.android.com/privacy-and-security/keystore) with [BiometricPrompt and an auth-per-use signature operation](https://developer.android.com/identity/sign-in/biometric-auth). Verify strong biometric availability, enrollment changes, hardware protection, key invalidation, background restrictions and rejection on cancellation. Strong biometrics may include modalities other than fingerprint. Test denial as cancellation separately from the biometric-gated approval key.
 3. **Integration gate.** A functioning phone signature still leaves the vault locked. Require a documented supported Bitwarden interface or an upstream design with security review before connecting custom approvals. If neither exists, keep the companion a simulation. Do not automate password entry, emulate Bitwarden's native host or alter system authentication.
-4. **Galaxy Watch later.** Check the actual Wear OS model, key protection, user verification and off-wrist behavior. Initially consider displaying context and forwarding a request to the phone for fingerprint approval. A tap or unlocked watch alone must never replace that approval.
+4. **Galaxy Watch: dropped.** There is no watch to test with. If that changes, a tap or an unlocked watch alone must never replace the fingerprint approval.
 5. **Optional walk-away lock.** First evaluate native timeout and lock-on-system-lock behavior. If a supported lock-only interface exists later, test sustained absence, false positives, radio failures, sleep and battery drain with dummy state. Returning to range must never unlock anything.
