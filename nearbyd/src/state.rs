@@ -79,6 +79,8 @@ pub struct State {
     key: SigningKey,
     pub server: Vec<u8>,
     pub host: String,
+    /// Set when phones connect over TCP, so pairing links include an address.
+    pub wifi_port: Option<u16>,
     dir: PathBuf,
     inner: Mutex<Inner>,
     changed: Condvar,
@@ -125,6 +127,7 @@ impl State {
             server: p::public_bytes(key.verifying_key()),
             key,
             host,
+            wifi_port: None,
             dir: dir.to_owned(),
             inner: Mutex::new(Inner {
                 phone,

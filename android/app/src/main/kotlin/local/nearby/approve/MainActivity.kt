@@ -10,6 +10,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -101,21 +104,26 @@ class MainActivity : Activity() {
                 "Run the pairing command on your computer and open the link it shows on this phone.",
             )
         val buttons = mutableListOf<Pair<String, () -> Unit>>()
-        val configured = store.address != null && canConnect()
+        val configured = computer.wifi || (store.address != null && canConnect())
         var detail = when {
             !configured -> "Your approval keys are saved. Choose the computer you paired in Bluetooth settings."
-            LinkService.connected -> "Connected via Bluetooth. Unlock requests need your fingerprint."
+            LinkService.connected -> "Connected via ${computer.transport}. Unlock requests need your fingerprint."
+            computer.wifi -> "Waiting for Wi-Fi. Check that both devices are on the same network."
             else -> "Waiting for Bluetooth. Check that both devices have Bluetooth on and are paired."
         }
-        buttons += (if (configured) "Change Bluetooth computer" else "Choose Bluetooth computer") to {
-            chooseComputer(computer.name) { device ->
-                store.address = device.address
-                LinkService.reconnect(this)
-                draw()
+        if (!computer.wifi) {
+            buttons += (if (configured) "Change Bluetooth computer" else "Choose Bluetooth computer") to {
+                chooseComputer(computer.name) { device ->
+                    store.address = device.address
+                    LinkService.reconnect(this)
+                    draw()
+                }
             }
-        }
-        if (!LinkService.connected) {
-            buttons += "Bluetooth settings" to { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+            if (!LinkService.connected) {
+                buttons += "Bluetooth settings" to { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+            }
+        } else if (!LinkService.connected) {
+            buttons += "Wi-Fi settings" to { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
         }
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -174,7 +182,10 @@ class MainActivity : Activity() {
                     "pairing on that computer.$replaced\n\nComputer key: ${fingerprint(link.computer.key)}",
             )
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Choose computer") { _, _ -> chooseComputer(link.computer.name) { pair(link, it) } }.show()
+            .setPositiveButton(if (link.computer.wifi) "Pair" else "Choose computer") { _, _ ->
+                if (link.computer.wifi) pair(link, null)
+                else chooseComputer(link.computer.name) { pair(link, it) }
+            }.show()
     }
 
     private fun fingerprint(key: ByteArray) =
@@ -184,7 +195,18 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setMessage(text).setPositiveButton("OK", null).show()
     }
 
-    private fun pair(link: PairLink, device: BluetoothDevice) {
+    private fun wifi(): Network? {
+        val manager = getSystemService(ConnectivityManager::class.java)
+        @Suppress("DEPRECATION") // A callback is overkill for one lookup at pairing time.
+        return manager.allNetworks.firstOrNull {
+            val caps = manager.getNetworkCapabilities(it)
+            caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+        }
+    }
+
+    /** [device] is the chosen Bluetooth computer, or null to pair over Wi-Fi. */
+    private fun pair(link: PairLink, device: BluetoothDevice?) {
         busy = true
         screen.show("Pairing with ${link.computer.name}", "Connecting…")
         val suffix = Protocol.hex(link.secret).take(12)
@@ -205,7 +227,9 @@ class MainActivity : Activity() {
             try {
                 Keys.create(linkAlias, false)
                 Keys.create(approveAlias, true)
-                val open = Line.open(device, link.computer).also { line = it }
+                val open = if (device != null) Line.open(device, link.computer)
+                else Line.open(checkNotNull(wifi()) { "no Wi-Fi" }, link.computer)
+                line = open
                 val name = "${Build.MANUFACTURER} ${Build.MODEL}"
                 val (linkKey, approveKey) = Keys.public(linkAlias) to Keys.public(approveAlias)
                 val proof = Protocol.pair(link.computer.key, open.serverNonce, linkKey, approveKey, name)
@@ -238,7 +262,7 @@ class MainActivity : Activity() {
                                     ),
                                 )
                                 open.close()
-                                Store(this).save(link.computer, device.address, linkAlias, approveAlias)
+                                Store(this).save(link.computer, device?.address, linkAlias, approveAlias)
                                 runOnUiThread {
                                     busy = false
                                     LinkService.reconnect(this)
@@ -260,7 +284,7 @@ class MainActivity : Activity() {
                     }
                 }
             } catch (_: Exception) {
-                failed("Couldn't reach the computer. Check Bluetooth pairing and the computer’s Nearby service.", line)
+                failed("Couldn't reach the computer. Check ${link.computer.transport} on both devices and the computer’s Nearby service.", line)
             }
         }.start()
     }

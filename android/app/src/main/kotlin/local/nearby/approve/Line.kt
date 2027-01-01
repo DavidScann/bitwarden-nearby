@@ -3,12 +3,15 @@ package local.nearby.approve
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
+import android.net.Network
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
+import java.net.InetSocketAddress
 import java.security.SecureRandom
 import java.util.UUID
 import java.util.concurrent.ScheduledThreadPoolExecutor
@@ -39,9 +42,14 @@ internal fun readMessage(input: InputStream): JSONObject {
     }
 }
 
-/** One secure RFCOMM connection. The Bluetooth address only selects the transport. */
-class Line private constructor(private val socket: BluetoothSocket, private val computer: Computer) : Closeable {
-    private val input = BufferedInputStream(socket.inputStream)
+/** One RFCOMM or TCP connection. The address only selects the transport, the keys establish identity. */
+class Line private constructor(
+    private val socket: Closeable,
+    stream: InputStream,
+    private val output: OutputStream,
+    private val computer: Computer,
+) : Closeable {
+    private val input = BufferedInputStream(stream)
     lateinit var serverNonce: ByteArray
         private set
     lateinit var session: ByteArray
@@ -51,7 +59,7 @@ class Line private constructor(private val socket: BluetoothSocket, private val 
     fun send(vararg fields: Pair<String, Any>) {
         val text = JSONObject(fields.toMap()).toString() + "\n"
         socket.withTimeout(4000) {
-            socket.outputStream.run { write(text.toByteArray()); flush() }
+            output.run { write(text.toByteArray()); flush() }
         }
     }
 
@@ -77,13 +85,43 @@ class Line private constructor(private val socket: BluetoothSocket, private val 
         private val service = UUID.fromString("37457a6a-198d-4fb6-8a4a-504790364cd4")
 
         @SuppressLint("MissingPermission") // Callers select from bonded devices with BLUETOOTH_CONNECT.
-        fun open(device: BluetoothDevice, computer: Computer, opening: (BluetoothSocket) -> Unit = {}): Line {
+        fun open(device: BluetoothDevice, computer: Computer, opening: (Closeable) -> Unit = {}): Line {
             if (device.bondState != BluetoothDevice.BOND_BONDED) throw IOException("not Bluetooth paired")
             val socket = device.createRfcommSocketToServiceRecord(service)
+            return greet(socket, computer, opening) {
+                socket.withTimeout(12000) { socket.connect() }
+                socket.inputStream to socket.outputStream
+            }
+        }
+
+        /** Tries each of the computer's addresses on [network], which keeps the traffic on Wi-Fi. */
+        fun open(network: Network, computer: Computer, opening: (Closeable) -> Unit = {}): Line {
+            var last: Exception = IOException("no address")
+            for (host in computer.hosts) {
+                try {
+                    val socket = network.socketFactory.createSocket()
+                    return greet(socket, computer, opening) {
+                        socket.connect(InetSocketAddress(network.getByName(host), computer.port), 4000)
+                        socket.tcpNoDelay = true
+                        socket.getInputStream() to socket.getOutputStream()
+                    }
+                } catch (e: Exception) {
+                    last = e
+                }
+            }
+            throw last
+        }
+
+        private fun greet(
+            socket: Closeable,
+            computer: Computer,
+            opening: (Closeable) -> Unit,
+            connect: () -> Pair<InputStream, OutputStream>,
+        ): Line {
             try {
                 opening(socket)
-                socket.withTimeout(12000) { socket.connect() }
-                val line = Line(socket, computer)
+                val (input, output) = connect()
+                val line = Line(socket, input, output, computer)
                 val hello = line.receive(5000)
                 if (hello.getString("t") != "hello" || hello.getInt("v") != 1 ||
                     !Protocol.unhex(hello.getString("server")).contentEquals(computer.key)

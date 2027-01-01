@@ -1,14 +1,17 @@
-//! Sockets: phones over RFCOMM, the Polkit helper and administrator over Unix.
+//! Sockets: phones over RFCOMM or TCP, the Polkit helper and administrator over Unix.
 use crate::protocol::{self as p, FromPhone, ToPhone};
 use crate::state::{PAIRING, State};
 use socket2::Socket;
 use std::io::{self, BufRead, BufReader, Read, Write};
+use std::net::TcpListener;
 use std::os::fd::AsRawFd;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 const MAX_LINE: u64 = 4096;
+const MAX_CONNECTIONS: usize = 16;
 const HANDSHAKE: Duration = Duration::from_secs(8);
 const PING: Duration = Duration::from_secs(120);
 
@@ -37,7 +40,28 @@ fn write_line(mut stream: &Socket, message: &ToPhone) -> io::Result<()> {
     stream.write_all(&line)
 }
 
-/// A blocking Bluetooth stream supplied by BlueZ, or a socket pair in tests.
+/// Wi-Fi mode. Anyone on the network can connect, so connections are capped and
+/// each one has to authenticate like a Bluetooth peer.
+pub fn serve_tcp(listener: TcpListener, state: Arc<State>) {
+    let open = Arc::new(AtomicUsize::new(0));
+    for stream in listener.incoming() {
+        let Ok(stream) = stream else {
+            std::thread::sleep(Duration::from_millis(100));
+            continue;
+        };
+        if open.load(Ordering::SeqCst) >= MAX_CONNECTIONS {
+            continue;
+        }
+        open.fetch_add(1, Ordering::SeqCst);
+        let (state, open) = (state.clone(), open.clone());
+        std::thread::spawn(move || {
+            let _ = serve_phone(&stream.into(), &state);
+            open.fetch_sub(1, Ordering::SeqCst);
+        });
+    }
+}
+
+/// A blocking stream from BlueZ or TCP, or a socket pair in tests.
 pub fn serve_phone(stream: &Socket, state: &Arc<State>) -> io::Result<()> {
     stream.set_nonblocking(false)?;
     stream.set_write_timeout(Some(Duration::from_secs(1)))?;
@@ -79,7 +103,7 @@ pub fn serve_phone(stream: &Socket, state: &Arc<State>) -> io::Result<()> {
         _ => return Ok(()),
     };
     // The phone answers every ping, so silence for two intervals means it left.
-    eprintln!("paired phone authenticated over Bluetooth");
+    eprintln!("paired phone authenticated");
     if let Err(error) = stream.set_read_timeout(Some(PING * 2 + Duration::from_secs(10))) {
         state.disconnect(generation);
         return Err(error);
@@ -105,7 +129,7 @@ pub fn serve_phone(stream: &Socket, state: &Arc<State>) -> io::Result<()> {
         Ok(())
     })();
     state.disconnect(generation);
-    eprintln!("Bluetooth session ended");
+    eprintln!("phone session ended");
     result
 }
 
@@ -171,9 +195,12 @@ fn serve_command(mut stream: UnixStream, state: &State, access: Access) -> io::R
         }
         ["pair", user] if uid == access.manage => {
             let secret = state.begin_pairing(user);
+            let port = state
+                .wifi_port
+                .map_or(String::new(), |port| format!(" {port}"));
             writeln!(
                 stream,
-                "{} {} {}",
+                "{} {} {}{port}",
                 state.host,
                 p::hex(&state.server),
                 p::hex(&secret)

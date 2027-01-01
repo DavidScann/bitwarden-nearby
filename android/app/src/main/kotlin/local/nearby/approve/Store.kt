@@ -11,7 +11,11 @@ import java.security.PrivateKey
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 
-data class Computer(val name: String, val key: ByteArray)
+/** [hosts] and [port] are only set for a computer reached over Wi-Fi. Otherwise it is Bluetooth. */
+data class Computer(val name: String, val key: ByteArray, val hosts: List<String> = emptyList(), val port: Int = 0) {
+    val wifi get() = hosts.isNotEmpty()
+    val transport get() = if (wifi) "Wi-Fi" else "Bluetooth"
+}
 
 /** The paired computer and the two keys that stay in Android's keystore. */
 class Store(context: Context) {
@@ -23,6 +27,10 @@ class Store(context: Context) {
             return Computer(
                 prefs.getString("name", "")!!,
                 Protocol.unhex(key),
+                // A chosen Bluetooth device always wins over an address left from before.
+                if (prefs.contains("bluetooth")) emptyList()
+                else prefs.getString("addresses", "")!!.split(',').filter { it.isNotEmpty() },
+                prefs.getInt("port", 0),
             )
         }
 
@@ -35,11 +43,13 @@ class Store(context: Context) {
     val linkAlias get() = prefs.getString("link", "")!!
     val approveAlias get() = prefs.getString("approve", "")!!
 
-    fun save(computer: Computer, address: String, link: String, approve: String) {
+    fun save(computer: Computer, address: String?, link: String, approve: String) {
         val old = listOf(linkAlias, approveAlias)
         val saved = prefs.edit()
             .putString("name", computer.name)
-            .putString("bluetooth", address)
+            .putString("bluetooth", address) // null removes it
+            .putString("addresses", computer.hosts.joinToString(","))
+            .putInt("port", computer.port)
             .putString("key", Protocol.hex(computer.key))
             .putString("link", link)
             .putString("approve", approve)
@@ -95,7 +105,7 @@ object Keys {
     }
 }
 
-/** What `nearbyd pair` prints: bwnearby://pair?v=2&n=…&k=…&s=… */
+/** What `nearbyd pair` prints: bwnearby://pair?v=2&n=…&k=…&s=…, plus &a=…&p=… for Wi-Fi. */
 class PairLink(val computer: Computer, val secret: ByteArray) {
     companion object {
         fun parse(uri: Uri): PairLink? = runCatching {
@@ -106,7 +116,10 @@ class PairLink(val computer: Computer, val secret: ByteArray) {
             require(secret.size == 32)
             val name = uri.getQueryParameter("n")!!.take(60)
             require(name.isNotBlank())
-            PairLink(Computer(name, key), secret)
+            val hosts = uri.getQueryParameter("a")?.split(',')?.filter { it.isNotBlank() }?.take(4).orEmpty()
+            val port = if (hosts.isEmpty()) 0 else uri.getQueryParameter("p")!!.toInt()
+            require(hosts.isEmpty() || port in 1..65535)
+            PairLink(Computer(name, key, hosts, port), secret)
         }.getOrNull()
     }
 }

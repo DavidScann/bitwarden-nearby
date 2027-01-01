@@ -1,9 +1,10 @@
 //! Drives the real sockets with a software phone.
 use nearbyd::protocol::{self as p, FromPhone, ToPhone};
-use nearbyd::server::{Access, serve_local, serve_phone};
+use nearbyd::server::{Access, serve_local, serve_phone, serve_tcp};
 use nearbyd::state::State;
 use p256::ecdsa::SigningKey;
 use std::io::{BufRead, BufReader, Write};
+use std::net::{TcpListener, TcpStream};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -406,4 +407,56 @@ fn the_local_socket_checks_the_caller() {
     for command in ["pair david", "unpair", "status"] {
         assert_eq!(ask_as(&polkit, command).join().unwrap().0, "not allowed");
     }
+}
+
+#[test]
+fn a_phone_on_tcp_gets_the_same_checks() {
+    let pc = pc();
+    let phone = Phone::paired(&pc);
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let state = pc.state.clone();
+    std::thread::spawn(move || serve_tcp(listener, state));
+
+    let stream = TcpStream::connect(address).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(12)))
+        .unwrap();
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let mut receive = move || {
+        let mut text = String::new();
+        reader.read_line(&mut text).unwrap();
+        serde_json::from_str::<ToPhone>(&text).unwrap()
+    };
+    let send = |message: &FromPhone| {
+        writeln!(&stream, "{}", serde_json::to_string(message).unwrap()).unwrap();
+    };
+    let ToPhone::Hello { server, nonce, .. } = receive() else {
+        panic!("no hello")
+    };
+    let (server, nonce) = (p::unhex(&server).unwrap(), p::unhex(&nonce).unwrap());
+    let mine = p::random32();
+    send(&FromPhone::Auth {
+        link: p::hex(&p::public_bytes(phone.link.verifying_key())),
+        nonce: p::hex(&mine),
+        sig: p::sign(&phone.link, &p::auth_message(&server, &nonce, &mine)),
+    });
+    assert!(matches!(receive(), ToPhone::Ready { .. }));
+
+    let asked = ask(&pc);
+    let ToPhone::Request { id, host, user, .. } = receive() else {
+        panic!("no request")
+    };
+    send(&FromPhone::Seen { id: id.clone() });
+    let raw = p::unhex(&id).unwrap();
+    let sig = p::sign(
+        &phone.approve,
+        &p::approve_message(&server, &raw, &host, &user),
+    );
+    send(&FromPhone::Decision {
+        id,
+        approve: true,
+        sig,
+    });
+    assert_eq!(asked.join().unwrap().0, "yes");
 }

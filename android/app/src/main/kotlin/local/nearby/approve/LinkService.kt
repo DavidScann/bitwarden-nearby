@@ -8,13 +8,16 @@ import android.app.PendingIntent
 import android.app.Service
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
-import android.bluetooth.BluetoothSocket
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -22,6 +25,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import java.io.Closeable
 import java.io.IOException
 import org.json.JSONObject
 
@@ -32,13 +36,14 @@ class Approval(val id: ByteArray, val computer: Computer, val host: String, val 
     val message get() = Protocol.approve(computer.key, id, host, user, action)
 }
 
-/** Keeps one connection to the paired computer over Bluetooth and shows its requests. */
+/** Keeps one connection to the paired computer over Bluetooth or Wi-Fi and shows its requests. */
 class LinkService : Service() {
     private val lock = Object()
     private val main = Handler(Looper.getMainLooper())
     private lateinit var store: Store
     private lateinit var notes: NotificationManager
-    private var socket: BluetoothSocket? = null
+    private var socket: Closeable? = null
+    private var network: Network? = null
     private var revision = 0
     private var line: Line? = null
     private var hurry = false
@@ -48,7 +53,20 @@ class LinkService : Service() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == BluetoothAdapter.ACTION_STATE_CHANGED &&
                 intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_OFF
-            ) resetConnection() else wake {}
+            ) { if (store.computer?.wifi != true) resetConnection() } else wake {}
+        }
+    }
+
+    private val networks = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = wake { this@LinkService.network = network }
+
+        override fun onLost(network: Network) = wake {
+            if (this@LinkService.network != network) return@wake
+            this@LinkService.network = null
+            if (store.computer?.wifi == true) {
+                revision++
+                runCatching { socket?.close() }
+            }
         }
     }
 
@@ -70,15 +88,19 @@ class LinkService : Service() {
         // Bluetooth state changes come from a privileged process outside the system UID.
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(changes, filter, RECEIVER_EXPORTED)
         else registerReceiver(changes, filter)
+        val wifi = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
+        getSystemService(ConnectivityManager::class.java).registerNetworkCallback(wifi, networks)
         Thread(::run, "link").start()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (store.computer == null || store.address == null) stopSelf() else wake {}
+        if (configured(store)) wake {} else stopSelf()
         return START_STICKY
     }
 
     override fun onDestroy() {
+        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networks)
         unregisterReceiver(changes)
         wake {
             stopped = true
@@ -110,17 +132,23 @@ class LinkService : Service() {
                 revision
             }
             val computer = store.computer ?: return
-            val address = store.address ?: return
+            val hold = { opening: Closeable ->
+                synchronized(lock) {
+                    if (revision != attempt) throw IOException("connection changed")
+                    socket = opening
+                }
+            }
             try {
-                val adapter = getSystemService(BluetoothManager::class.java).adapter
-                if (adapter == null || !adapter.isEnabled) throw IOException("Bluetooth off")
-                val device = adapter.getRemoteDevice(address)
-                Line.open(device, computer) { opening ->
-                    synchronized(lock) {
-                        if (revision != attempt) throw IOException("connection changed")
-                        socket = opening
-                    }
-                }.use { line ->
+                val open = if (computer.wifi) {
+                    val network = synchronized(lock) { network } ?: throw IOException("no Wi-Fi")
+                    Line.open(network, computer, hold)
+                } else {
+                    val address = store.address ?: return
+                    val adapter = getSystemService(BluetoothManager::class.java).adapter
+                    if (adapter == null || !adapter.isEnabled) throw IOException("Bluetooth off")
+                    Line.open(adapter.getRemoteDevice(address), computer, hold)
+                }
+                open.use { line ->
                     line.authenticate(store.linkAlias)
                     synchronized(lock) {
                         if (revision != attempt) throw IOException("connection changed")
@@ -131,7 +159,7 @@ class LinkService : Service() {
                     listen(line, computer)
                 }
             } catch (e: Exception) {
-                Log.i(TAG, "Bluetooth link: ${e.javaClass.simpleName}")
+                Log.i(TAG, "${computer.transport} link: ${e.javaClass.simpleName}")
             }
             synchronized(lock) {
                 socket = null
@@ -231,7 +259,7 @@ class LinkService : Service() {
 
     private fun connected(computer: Computer, yes: Boolean) {
         connected = yes
-        notes.notify(1, status(if (yes) "Connected to ${computer.name} via Bluetooth" else "Looking for ${computer.name} via Bluetooth"))
+        notes.notify(1, status("${if (yes) "Connected to" else "Looking for"} ${computer.name} via ${computer.transport}"))
         main.post { MainActivity.refresh() }
     }
 
@@ -258,10 +286,15 @@ class LinkService : Service() {
         @Volatile var connected = false
             private set
 
+        private fun configured(store: Store): Boolean {
+            val computer = store.computer ?: return false
+            return computer.wifi || store.address != null
+        }
+
         fun start(context: Context) {
             val store = Store(context)
-            if (store.computer != null && store.address != null &&
-                context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+            if (configured(store) && (store.computer?.wifi == true ||
+                    context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)
             ) {
                 context.startForegroundService(Intent(context, LinkService::class.java))
             }
