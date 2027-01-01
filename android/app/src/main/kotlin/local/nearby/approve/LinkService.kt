@@ -170,7 +170,7 @@ class LinkService : Service() {
         }
         val approval = Approval(id, computer, host, user, action, ttl)
         getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nearby:request").acquire(ttl)
-        // Without a visible prompt, stay silent so the computer falls back to the password.
+        // Without a visible prompt, stay silent so the computer gives up quickly.
         if (!notes.areNotificationsEnabled()) return
         pending = approval
         val open = PendingIntent.getActivity(

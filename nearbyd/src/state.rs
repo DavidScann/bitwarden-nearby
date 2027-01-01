@@ -12,7 +12,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 /// Polkit kills its helper after 10 seconds, so answer before that.
 pub const WAIT: Duration = Duration::from_millis(8500);
-/// A reachable phone confirms receipt well within this. Otherwise fall back.
+/// A reachable phone confirms receipt well within this. Otherwise give up.
 pub const SEEN: Duration = Duration::from_millis(2500);
 pub const TTL: Duration = Duration::from_secs(30);
 pub const PAIRING: Duration = Duration::from_secs(180);
@@ -76,7 +76,7 @@ struct Inner {
 }
 
 pub struct State {
-    pub key: SigningKey,
+    key: SigningKey,
     pub server: Vec<u8>,
     pub host: String,
     dir: PathBuf,

@@ -26,11 +26,10 @@ class Store(context: Context) {
             )
         }
 
-    // An in-place upgrade keeps the enrollment and needs only a Bluetooth device selection.
     var address: String?
         get() = prefs.getString("bluetooth", null)
         set(value) {
-            prefs.edit().remove("addresses").remove("port").putString("bluetooth", value).apply()
+            prefs.edit().putString("bluetooth", value).apply()
         }
 
     val linkAlias get() = prefs.getString("link", "")!!
@@ -40,7 +39,6 @@ class Store(context: Context) {
         val old = listOf(linkAlias, approveAlias)
         val saved = prefs.edit()
             .putString("name", computer.name)
-            .remove("addresses").remove("port")
             .putString("bluetooth", address)
             .putString("key", Protocol.hex(computer.key))
             .putString("link", link)

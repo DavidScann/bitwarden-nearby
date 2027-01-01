@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install or remove phone approval. Run as root:
-#   install.sh install USER [OLD_LAN_SUBNET]   # only specify a subnet when upgrading from Wi-Fi
+#   install.sh install USER
 #   install.sh rule USER   # update only the Bitwarden authorization rule
 #   install.sh remove
 set -euo pipefail
@@ -9,16 +9,6 @@ library=/usr/local/lib/bitwarden-nearby
 unit=/etc/systemd/system/nearbyd.service
 rule=/etc/polkit-1/rules.d/10-bitwarden-nearby.rules
 [[ $EUID == 0 ]] || { echo "Run this as root" >&2; exit 1; }
-
-remove_old_rule() {
-    local entry="rule family=\"ipv4\" source address=\"$1\" port port=\"47823\" protocol=\"tcp\" accept"
-    local scope
-    for scope in --permanent ""; do
-        if firewall-cmd $scope --query-rich-rule="$entry" >/dev/null; then
-            firewall-cmd $scope --remove-rich-rule="$entry"
-        fi
-    done
-}
 
 install_rule() {
     # Last, so Polkit never refers to something that is not there yet.
@@ -43,10 +33,6 @@ install|rule)
         install_rule
         exit 0
     fi
-    if [[ -n ${3:-} ]]; then
-        [[ $3 =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}/[0-9]{1,2}$ ]] || { echo "Invalid subnet" >&2; exit 1; }
-        firewall-cmd --state
-    fi
     systemctl is-active --quiet bluetooth.service || systemctl start bluetooth.service
     install -d -m 0755 "$library"
     install -m 0755 "$here/../target/release/nearbyd" "$library/nearbyd"
@@ -54,7 +40,6 @@ install|rule)
     systemctl daemon-reload
     systemctl enable --quiet nearbyd.service
     systemctl restart nearbyd.service
-    if [[ -n ${3:-} ]]; then remove_old_rule "$3"; fi
     install_rule
     systemctl is-active nearbyd.service
     ;;
