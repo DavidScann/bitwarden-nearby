@@ -1,8 +1,8 @@
-# Bitwarden Nearby
+# Bitwarden Nearby for Linux
 
 > **Unmaintained.** Shared as is, with no updates, support or security fixes. It handles vault unlocking and has not had an independent security review, so read the code before you use it.
 
-Unlock the Bitwarden extension in Zen with a fingerprint on your Android phone over Bluetooth. Wi-Fi is not required.
+Unlock the Bitwarden extension in your browser with a fingerprint on your Android phone over Bluetooth.
 
 1. In Zen, lock the vault and choose **Unlock with biometrics**.
 2. The paired phone shows "Unlock Bitwarden on your-pc?".
@@ -12,7 +12,7 @@ If the phone is offline, you decline or the request times out, system authentica
 
 Leave **Bitwarden Desktop** running in the background. By default it needs your master password once each time it starts. See [Unlock after a reboot](docs/zen.md#unlock-after-a-reboot).
 
-Built for one setup: EndeavourOS, the Zen Flatpak, Bitwarden Desktop 2026.11.2 and a Pixel 9 Pro XL. This is an unofficial personal project, not affiliated with Bitwarden.
+I've made this for myself and myself only, tailored for my setup: EndeavourOS (Arch), Zen Browser/Firefox, and Android. You are free to fork and do whatever you want with my project. This project is unaffiliated with Bitwarden.
 
 ## Setup
 
